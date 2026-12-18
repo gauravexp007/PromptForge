@@ -1,0 +1,2362 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Cormorant Garamond", "Didot", "Bodoni MT", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --pf-canvas: #f4f5f8;
+  --pf-text: rgba(15, 23, 42, 0.92);
+  --pf-scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --pf-scrollbar-thumb-hover: rgba(15, 23, 42, 0.28);
+  --pf-shimmer-bg: rgba(15, 23, 42, 0.06);
+  --pf-shimmer-highlight: rgba(255, 255, 255, 0.65);
+}
+
+.dark {
+  --pf-canvas: #0b0b0d;
+  --pf-text: rgba(255, 255, 255, 0.9);
+  --pf-scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --pf-scrollbar-thumb-hover: rgba(255, 255, 255, 0.22);
+  --pf-shimmer-bg: rgba(255, 255, 255, 0.05);
+  --pf-shimmer-highlight: rgba(255, 255, 255, 0.08);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--pf-canvas);
+    color: var(--pf-text);
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    overscroll-behavior-y: none;
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-feature-settings: "liga" 1, "kern" 1, "dlig" 1;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Custom subtle theme-aware scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--pf-scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--pf-scrollbar-thumb-hover);
+  }
+}
+
+/* ==========================================================================
+   Staggered Per-Section Smooth Fading Theme Transition (Dark <-> Light)
+   Each UI section fades separately in a smooth choreographed cascade:
+   Settings (0ms) -> Background (110ms) -> Sidebar (220ms) ->
+   Text Box (330ms) -> Buttons (440ms) -> Suggestions (550ms)
+   ========================================================================== */
+html.pf-theme-transitioning {
+  --pf-theme-delay: 260ms;
+  --pf-theme-duration: 500ms;
+}
+
+html.pf-theme-transitioning .pf-theme-bg,
+html.pf-theme-transitioning [data-theme-section='background'] {
+  --pf-theme-delay: 110ms;
+  --pf-theme-duration: 600ms;
+}
+
+html.pf-theme-transitioning [data-theme-section='settings'] {
+  --pf-theme-delay: 0ms;
+  --pf-theme-duration: 460ms;
+}
+
+html.pf-theme-transitioning [data-theme-section='sidebar'] {
+  --pf-theme-delay: 220ms;
+  --pf-theme-duration: 500ms;
+}
+
+html.pf-theme-transitioning [data-theme-section='textbox'] {
+  --pf-theme-delay: 330ms;
+  --pf-theme-duration: 500ms;
+}
+
+html.pf-theme-transitioning [data-theme-section='buttons'] {
+  --pf-theme-delay: 440ms;
+  --pf-theme-duration: 480ms;
+}
+
+html.pf-theme-transitioning [data-theme-section='suggestions'] {
+  --pf-theme-delay: 550ms;
+  --pf-theme-duration: 500ms;
+}
+
+/* Explicitly excludes Settings SparkleToggleSwitch so its transform/spring motion never gets hijacked */
+html.pf-theme-transitioning,
+html.pf-theme-transitioning *:not(.pf-moth-toggle):not(.pf-moth-toggle *),
+html.pf-theme-transitioning *:not(.pf-moth-toggle):not(.pf-moth-toggle *)::before,
+html.pf-theme-transitioning *:not(.pf-moth-toggle):not(.pf-moth-toggle *)::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow, opacity !important;
+  transition-duration: var(--pf-theme-duration, 500ms) !important;
+  transition-delay: var(--pf-theme-delay, 260ms) !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html.pf-theme-transitioning .pf-theme-bg {
+  transition-delay: 110ms !important;
+  transition-duration: 600ms !important;
+}
+
+/* ==========================================================================
+   Ambient Background Blob Drift (compositor-only: transform)
+   ========================================================================== */
+@keyframes blob-drift-1 {
+  0% {
+    transform: translate3d(-4%, -3%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, 4%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-2%, 5%, 0) scale(0.97);
+  }
+}
+
+@keyframes blob-drift-2 {
+  0% {
+    transform: translate3d(4%, -4%, 0) scale(1.03);
+  }
+  50% {
+    transform: translate3d(-5%, 3%, 0) scale(0.96);
+  }
+  100% {
+    transform: translate3d(3%, 5%, 0) scale(1.05);
+  }
+}
+
+.pf-blob-1 {
+  animation: blob-drift-1 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.pf-blob-2 {
+  animation: blob-drift-2 32s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* ==========================================================================
+   Top-Down Moving Multi-Shade Blue Flow (Navy -> Royal -> Azure -> Sky Blue)
+   Dense at top edge, softly tapering to light flow toward viewport center.
+   Active before & while thinking; smoothly removed once prompt completes.
+   GPU-composited only (transform & opacity)
+   ========================================================================== */
+@keyframes pf-blue-wave-a {
+  0% {
+    transform: translate3d(-20%, -5%, 0) scaleX(1.12) scaleY(1);
+  }
+  35% {
+    transform: translate3d(14%, 4%, 0) scaleX(0.96) scaleY(1.08);
+  }
+  70% {
+    transform: translate3d(20%, -3%, 0) scaleX(1.1) scaleY(0.96);
+  }
+  100% {
+    transform: translate3d(-14%, 3%, 0) scaleX(1.02) scaleY(1.05);
+  }
+}
+
+@keyframes pf-blue-wave-b {
+  0% {
+    transform: translate3d(18%, -4%, 0) scaleX(1.04) scaleY(1.06);
+  }
+  40% {
+    transform: translate3d(-18%, 6%, 0) scaleX(1.14) scaleY(0.94);
+  }
+  75% {
+    transform: translate3d(12%, 2%, 0) scaleX(0.95) scaleY(1.08);
+  }
+  100% {
+    transform: translate3d(-12%, -4%, 0) scaleX(1.08) scaleY(1);
+  }
+}
+
+@keyframes pf-blue-wave-c {
+  0% {
+    transform: translate3d(-16%, 2%, 0) scaleX(1.06) scaleY(0.98);
+  }
+  33% {
+    transform: translate3d(18%, -4%, 0) scaleX(0.98) scaleY(1.1);
+  }
+  68% {
+    transform: translate3d(-10%, 7%, 0) scaleX(1.12) scaleY(0.96);
+  }
+  100% {
+    transform: translate3d(16%, 1%, 0) scaleX(1.02) scaleY(1.04);
+  }
+}
+
+@keyframes pf-blue-sky-sweep {
+  0% {
+    transform: translate3d(-24%, -2%, 0) scaleX(1.08) scaleY(1);
+  }
+  50% {
+    transform: translate3d(24%, 6%, 0) scaleX(1.16) scaleY(1.08);
+  }
+  100% {
+    transform: translate3d(-20%, -1%, 0) scaleX(1.04) scaleY(0.96);
+  }
+}
+
+.pf-blue-top-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 55vh;
+  min-height: 360px;
+  max-height: 600px;
+  overflow: hidden;
+  pointer-events: none;
+  /* Dense at top edge, gently tapering to wispy light flow by the center */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.94) 22%,
+    rgba(0, 0, 0, 0.56) 52%,
+    rgba(0, 0, 0, 0.18) 78%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.94) 22%,
+    rgba(0, 0, 0, 0.56) 52%,
+    rgba(0, 0, 0, 0.18) 78%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  transition:
+    opacity 980ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1120ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  transform-origin: top center;
+  will-change: opacity, transform;
+}
+
+.pf-blue-top-stage[data-active="false"] {
+  opacity: 0;
+  transform: translate3d(0, -108%, 0) scale3d(1.08, 0.72, 1);
+  transition:
+    opacity 1200ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 1350ms cubic-bezier(0.32, 0, 0.14, 1);
+}
+
+/* Layer 1: Deep Navy Blue crown anchored densely along the top edge */
+.pf-blue-navy {
+  position: absolute;
+  top: -16%;
+  left: -20%;
+  right: -20%;
+  height: 74%;
+  background: radial-gradient(
+    ellipse 74% 82% at 48% 6%,
+    rgba(15, 36, 102, 0.34) 0%,
+    rgba(30, 58, 138, 0.22) 34%,
+    rgba(29, 78, 216, 0.08) 64%,
+    rgba(29, 78, 216, 0) 86%
+  );
+  animation: pf-blue-wave-a 11s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.dark .pf-blue-navy {
+  background: radial-gradient(
+    ellipse 74% 82% at 48% 6%,
+    rgba(12, 36, 118, 0.66) 0%,
+    rgba(23, 37, 84, 0.44) 36%,
+    rgba(30, 58, 138, 0.18) 66%,
+    rgba(30, 58, 138, 0) 88%
+  );
+}
+
+/* Layer 2: Royal & Cobalt Blue current sweeping broadly left-to-center */
+.pf-blue-crown {
+  position: absolute;
+  top: -14%;
+  left: -18%;
+  right: -18%;
+  height: 82%;
+  background: radial-gradient(
+    ellipse 68% 80% at 52% 10%,
+    rgba(29, 78, 216, 0.32) 0%,
+    rgba(37, 99, 235, 0.2) 36%,
+    rgba(59, 130, 246, 0.07) 66%,
+    rgba(59, 130, 246, 0) 88%
+  );
+  animation: pf-blue-wave-b 9.5s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.dark .pf-blue-crown {
+  background: radial-gradient(
+    ellipse 68% 80% at 52% 10%,
+    rgba(37, 99, 235, 0.46) 0%,
+    rgba(29, 78, 216, 0.28) 38%,
+    rgba(59, 130, 246, 0.1) 68%,
+    rgba(59, 130, 246, 0) 88%
+  );
+}
+
+/* Layer 3: Deep Navy-to-Azure tide moving from top-left toward center */
+.pf-blue-stream-left {
+  position: absolute;
+  top: -18%;
+  left: -16%;
+  width: 78%;
+  height: 98%;
+  background: radial-gradient(
+    ellipse 64% 72% at 42% 16%,
+    rgba(30, 58, 138, 0.3) 0%,
+    rgba(37, 99, 235, 0.18) 38%,
+    rgba(56, 189, 248, 0.06) 68%,
+    rgba(56, 189, 248, 0) 88%
+  );
+  animation: pf-blue-wave-c 10.5s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.dark .pf-blue-stream-left {
+  background: radial-gradient(
+    ellipse 64% 72% at 42% 16%,
+    rgba(30, 64, 175, 0.44) 0%,
+    rgba(37, 99, 235, 0.24) 40%,
+    rgba(14, 165, 233, 0.08) 70%,
+    rgba(14, 165, 233, 0) 88%
+  );
+}
+
+/* Layer 4: Bright Sky Blue & Cerulean wave drifting across top-right toward center */
+.pf-blue-stream-right {
+  position: absolute;
+  top: -16%;
+  right: -16%;
+  width: 76%;
+  height: 100%;
+  background: radial-gradient(
+    ellipse 62% 72% at 58% 16%,
+    rgba(14, 165, 233, 0.32) 0%,
+    rgba(56, 189, 248, 0.22) 36%,
+    rgba(125, 211, 252, 0.08) 66%,
+    rgba(125, 211, 252, 0) 88%
+  );
+  animation: pf-blue-sky-sweep 9s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.dark .pf-blue-stream-right {
+  background: radial-gradient(
+    ellipse 62% 72% at 58% 16%,
+    rgba(56, 189, 248, 0.38) 0%,
+    rgba(14, 165, 233, 0.22) 40%,
+    rgba(125, 211, 252, 0.075) 70%,
+    rgba(125, 211, 252, 0) 88%
+  );
+}
+
+/* Layer 5: Luminous Sky-Blue ribbon sweeping dynamically across the top crest */
+.pf-blue-sky-ribbon {
+  position: absolute;
+  top: -12%;
+  left: -22%;
+  right: -22%;
+  height: 68%;
+  background: radial-gradient(
+    ellipse 52% 68% at 50% 10%,
+    rgba(125, 211, 252, 0.3) 0%,
+    rgba(56, 189, 248, 0.18) 38%,
+    rgba(59, 130, 246, 0.05) 68%,
+    rgba(59, 130, 246, 0) 88%
+  );
+  animation: pf-blue-sky-sweep 8.2s ease-in-out infinite alternate-reverse;
+  will-change: transform;
+}
+
+.dark .pf-blue-sky-ribbon {
+  background: radial-gradient(
+    ellipse 52% 68% at 50% 10%,
+    rgba(125, 211, 252, 0.32) 0%,
+    rgba(56, 189, 248, 0.2) 38%,
+    rgba(37, 99, 235, 0.06) 68%,
+    rgba(37, 99, 235, 0) 88%
+  );
+}
+
+/* Extra energetic sky + navy surge wave while actively thinking */
+.pf-blue-thinking-surge {
+  position: absolute;
+  top: -10%;
+  left: -22%;
+  right: -22%;
+  height: 76%;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse 64% 78% at 50% 6%,
+    rgba(56, 189, 248, 0.38) 0%,
+    rgba(37, 99, 235, 0.28) 34%,
+    rgba(30, 58, 138, 0.14) 64%,
+    rgba(30, 58, 138, 0) 88%
+  );
+  animation: pf-blue-wave-a 5.4s ease-in-out infinite alternate;
+  translate: 0 -42%;
+  transition:
+    opacity 1100ms cubic-bezier(0.4, 0, 0.2, 1),
+    translate 1220ms cubic-bezier(0.32, 0, 0.14, 1);
+  will-change: transform, translate, opacity;
+}
+
+.dark .pf-blue-thinking-surge {
+  background: radial-gradient(
+    ellipse 64% 78% at 50% 6%,
+    rgba(125, 211, 252, 0.38) 0%,
+    rgba(56, 189, 248, 0.28) 34%,
+    rgba(29, 78, 216, 0.18) 64%,
+    rgba(23, 37, 84, 0) 88%
+  );
+}
+
+.pf-blue-top-stage[data-thinking="true"] .pf-blue-thinking-surge {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 850ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 960ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Pause keyframes only AFTER the 1350ms off-screen ease-out disappearance completes */
+.pf-blue-top-stage[data-paused="true"] .pf-blue-navy,
+.pf-blue-top-stage[data-paused="true"] .pf-blue-crown,
+.pf-blue-top-stage[data-paused="true"] .pf-blue-stream-left,
+.pf-blue-top-stage[data-paused="true"] .pf-blue-stream-right,
+.pf-blue-top-stage[data-paused="true"] .pf-blue-sky-ribbon,
+.pf-blue-top-stage[data-paused="true"] .pf-blue-thinking-surge {
+  animation-play-state: paused;
+}
+
+/* ==========================================================================
+   PromptBox & Chat Card Multicolor Flowing Conic Glow (Seamless @property)
+   ========================================================================== */
+@property --pf-glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --pf-glow-angle-mix {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 140deg;
+}
+
+@keyframes pf-conic-spin {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+@keyframes pf-angle-flow {
+  from {
+    --pf-glow-angle: 0deg;
+  }
+  to {
+    --pf-glow-angle: 360deg;
+  }
+}
+
+@keyframes pf-angle-counter-flow {
+  from {
+    --pf-glow-angle-mix: 360deg;
+  }
+  to {
+    --pf-glow-angle-mix: 0deg;
+  }
+}
+
+.pf-prompt-shell {
+  position: relative;
+  border-radius: 26px;
+}
+
+.pf-prompt-shell[data-variant="card"] {
+  border-radius: 24px;
+}
+
+.pf-prompt-shell[data-variant="chat-card"] {
+  border-radius: 22px;
+  border-top-left-radius: 6px;
+}
+
+/* Diffused colored halo that spreads smoothly outside the prompt box */
+.pf-prompt-spread-glow {
+  position: absolute;
+  inset: -12px;
+  pointer-events: none;
+  z-index: 0;
+  filter: blur(28px);
+  opacity: 0.28;
+  transition:
+    opacity 820ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 820ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateZ(0) scale(1);
+  will-change: opacity, transform;
+}
+
+.dark .pf-prompt-spread-glow {
+  opacity: 0.48;
+}
+
+.pf-prompt-shell:hover .pf-prompt-spread-glow {
+  opacity: 0.36;
+}
+
+.dark .pf-prompt-shell:hover .pf-prompt-spread-glow {
+  opacity: 0.62;
+}
+
+.pf-prompt-shell[data-focused="true"] .pf-prompt-spread-glow {
+  opacity: 0.44;
+  transform: translateZ(0) scale(1.012);
+}
+
+.dark .pf-prompt-shell[data-focused="true"] .pf-prompt-spread-glow {
+  opacity: 0.72;
+  transform: translateZ(0) scale(1.012);
+}
+
+.pf-prompt-shell[data-loading="true"] .pf-prompt-spread-glow {
+  opacity: 0.48;
+  transform: translateZ(0) scale(1.014);
+}
+
+.dark .pf-prompt-shell[data-loading="true"] .pf-prompt-spread-glow {
+  opacity: 0.76;
+  transform: translateZ(0) scale(1.014);
+}
+
+/* Toned-down, refined ambient glow for My Prompts chatbox & output cards during thinking/generating */
+.pf-prompt-shell[data-variant="card"] .pf-prompt-spread-glow,
+.pf-prompt-shell[data-variant="chat-card"] .pf-prompt-spread-glow {
+  inset: -6px;
+  filter: blur(20px);
+  opacity: 0.16;
+  transform: translateZ(0) scale(1);
+}
+
+.dark .pf-prompt-shell[data-variant="card"] .pf-prompt-spread-glow,
+.dark .pf-prompt-shell[data-variant="chat-card"] .pf-prompt-spread-glow {
+  opacity: 0.26;
+  transform: translateZ(0) scale(1);
+}
+
+/* Inner clip box inside the blurred wrapper so blur itself is NEVER clipped */
+.pf-glow-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: 30px;
+  overflow: hidden;
+  contain: paint;
+}
+
+.pf-prompt-shell[data-variant="chat-card"] .pf-glow-clip {
+  border-radius: 25px;
+  border-top-left-radius: 9px;
+}
+
+/* Crisp illuminated gradient rim around the box/card */
+.pf-prompt-border-mask {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 27.5px;
+  padding: 1.75px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.78;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 820ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 820ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+  contain: paint;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.dark .pf-prompt-border-mask {
+  opacity: 0.84;
+}
+
+.pf-prompt-shell[data-variant="card"] .pf-prompt-border-mask {
+  inset: -1.25px;
+  border-radius: 25.25px;
+  padding: 1.4px;
+  opacity: 0.48;
+}
+
+.pf-prompt-shell[data-variant="chat-card"] .pf-prompt-border-mask {
+  inset: -1.25px;
+  border-radius: 23.25px;
+  border-top-left-radius: 7.25px;
+  padding: 1.4px;
+  opacity: 0.48;
+}
+
+.dark .pf-prompt-shell[data-variant="card"] .pf-prompt-border-mask,
+.dark .pf-prompt-shell[data-variant="chat-card"] .pf-prompt-border-mask {
+  opacity: 0.56;
+}
+
+.pf-prompt-shell:not([data-variant="card"]):not([data-variant="chat-card"]):hover .pf-prompt-border-mask {
+  opacity: 0.92;
+}
+
+.pf-prompt-shell:not([data-variant="card"]):not([data-variant="chat-card"])[data-focused="true"] .pf-prompt-border-mask,
+.pf-prompt-shell:not([data-variant="card"]):not([data-variant="chat-card"])[data-loading="true"] .pf-prompt-border-mask {
+  opacity: 0.98;
+}
+
+/* Smooth outward & off-screen fade-out for PromptBox glow once prompt generation completes */
+.pf-prompt-shell[data-glow-exit="true"] .pf-prompt-spread-glow,
+.dark .pf-prompt-shell[data-glow-exit="true"] .pf-prompt-spread-glow,
+.pf-prompt-shell[data-glow-exit="true"]:hover .pf-prompt-spread-glow,
+.dark .pf-prompt-shell[data-glow-exit="true"]:hover .pf-prompt-spread-glow {
+  opacity: 0;
+  transform: translate3d(0, -68px, 0) scale(1.24);
+  transition:
+    opacity 1100ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 1250ms cubic-bezier(0.32, 0, 0.14, 1);
+}
+
+.pf-prompt-shell[data-glow-exit="true"] .pf-prompt-border-mask,
+.dark .pf-prompt-shell[data-glow-exit="true"] .pf-prompt-border-mask,
+.pf-prompt-shell[data-glow-exit="true"]:hover .pf-prompt-border-mask,
+.dark .pf-prompt-shell[data-glow-exit="true"]:hover .pf-prompt-border-mask {
+  opacity: 0;
+  transform: translate3d(0, -22px, 0) scale(1.045);
+  transition:
+    opacity 920ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 1050ms cubic-bezier(0.32, 0, 0.14, 1);
+}
+
+/* Seamless full-perimeter flowing conic gradient (constant duration prevents angle jumps on completion) */
+.pf-conic-disc {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    from var(--pf-glow-angle) at 50% 50%,
+    #4285f4 0deg,
+    #22d3ee 52deg,
+    #34d399 108deg,
+    #fbbf24 164deg,
+    #fb7185 218deg,
+    #d946ef 268deg,
+    #7c5cff 318deg,
+    #4285f4 360deg
+  );
+  animation: pf-angle-flow 8.5s linear infinite;
+}
+
+/* Secondary counter-flowing harmonic layer for smooth continuous color blending */
+.pf-conic-disc-mix {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    from var(--pf-glow-angle-mix) at 50% 50%,
+    rgba(124, 92, 255, 0.65) 0deg,
+    rgba(34, 211, 238, 0.58) 72deg,
+    rgba(52, 211, 153, 0.5) 144deg,
+    rgba(244, 63, 94, 0.6) 216deg,
+    rgba(251, 191, 36, 0.52) 288deg,
+    rgba(124, 92, 255, 0.65) 360deg
+  );
+  opacity: 0.44;
+  animation: pf-angle-counter-flow 13s linear infinite;
+}
+
+.dark .pf-conic-disc-mix {
+  opacity: 0.52;
+}
+
+/* Softer color blend & unhurried rotation on chat/output cards */
+.pf-prompt-shell[data-variant="card"] .pf-conic-disc,
+.pf-prompt-shell[data-variant="chat-card"] .pf-conic-disc {
+  animation-duration: 9.5s;
+}
+
+.pf-prompt-shell[data-variant="card"] .pf-conic-disc-mix,
+.pf-prompt-shell[data-variant="chat-card"] .pf-conic-disc-mix {
+  opacity: 0.3;
+  animation-duration: 14.5s;
+}
+
+/* Optimize button orbiting gradient ring while generating */
+.pf-orbit-ring {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 9999px;
+  padding: 1.5px;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.pf-orbit-ring::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240px;
+  height: 240px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 160deg,
+    #4285f4 235deg,
+    #7c5cff 300deg,
+    #ec4899 345deg,
+    transparent 360deg
+  );
+  animation: pf-conic-spin 1.6s linear infinite;
+  will-change: transform;
+}
+
+/* Loading shimmer bar */
+@keyframes pf-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.pf-shimmer-line {
+  position: relative;
+  overflow: hidden;
+  background: var(--pf-shimmer-bg);
+}
+
+.pf-shimmer-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--pf-shimmer-highlight) 50%,
+    transparent 100%
+  );
+  animation: pf-shimmer 1.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Hide scrollbars cleanly for horizontal carousel */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ==========================================================================
+   MotionSites-Inspired Specular Spotlight Cards & Liquid-Glass CTA Sheen
+   GPU compositor-only (opacity & transform), zero layout thrashing
+   ========================================================================== */
+.pf-spotlight-card {
+  isolation: isolate;
+}
+
+.pf-spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(124, 92, 255, 0.085),
+    rgba(56, 189, 248, 0.035) 45%,
+    transparent 74%
+  );
+}
+
+.dark .pf-spotlight-card::before {
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(156, 130, 255, 0.13),
+    rgba(56, 189, 248, 0.05) 45%,
+    transparent 74%
+  );
+}
+
+.pf-spotlight-card:hover::before {
+  opacity: 1;
+}
+
+.pf-spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Liquid-glass diagonal sheen sweep for primary CTAs and highlight badges */
+.pf-sheen-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.pf-sheen-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.22) 48%,
+    transparent 72%
+  );
+  transform: translate3d(-125%, 0, 0);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-sheen-btn:hover::after {
+  transform: translate3d(125%, 0, 0);
+}
+
+/* ==========================================================================
+   Deep Glassy Frost Cards & Emblem Tiles (Templates Showcase)
+   Layered optical blur, crystalline top-edge specular rim, subtle sheen
+   ========================================================================== */
+.pf-frost-card {
+  position: relative;
+  background: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.5) 48%,
+    rgba(236, 242, 252, 0.44) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 0 rgba(15, 23, 42, 0.04),
+    0 14px 36px -14px rgba(15, 23, 42, 0.14);
+  transition:
+    border-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 360ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pf-frost-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(255, 255, 255, 0.08) 32%,
+    transparent 62%
+  );
+  opacity: 0.7;
+  transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pf-frost-card:hover {
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 0 rgba(15, 23, 42, 0.05),
+    0 22px 48px -16px rgba(15, 23, 42, 0.2);
+}
+
+.dark .pf-frost-card {
+  background: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.095) 0%,
+    rgba(255, 255, 255, 0.032) 44%,
+    rgba(10, 12, 20, 0.52) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.04),
+    0 20px 46px -16px rgba(0, 0, 0, 0.72);
+}
+
+.dark .pf-frost-card::after {
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 34%,
+    transparent 64%
+  );
+  opacity: 0.75;
+}
+
+.dark .pf-frost-card:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.06),
+    0 28px 60px -16px rgba(0, 0, 0, 0.85);
+}
+
+.pf-frost-emblem {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(255, 255, 255, 0.42) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    0 8px 20px -8px rgba(15, 23, 42, 0.14);
+}
+
+.dark .pf-frost-emblem {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.035) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+    0 10px 24px -8px rgba(0, 0, 0, 0.65);
+}
+
+/* ==========================================================================
+   Uiverse.io Toggle Switch by MuhammadHasann (nasty-moth-15)
+   Faithful metallic housing, recessed top-glow track, rotating star thumb & 24 sparkles
+   ========================================================================== */
+.pf-moth-scale-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 42px;
+}
+
+.pf-moth-toggle {
+  --primary: #54a8fc;
+  --second: rgba(12, 12, 16, 0.32);
+  --light: #e5edf8;
+  --dark: #121212;
+  --gray: #414344;
+  position: relative;
+  isolation: isolate;
+  z-index: 10;
+  width: fit-content;
+  height: 50px;
+  border-radius: 9999px;
+  transform: scale(0.46);
+  transform-origin: center center;
+}
+
+.pf-moth-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.pf-moth-label {
+  --gap: 5px;
+  --width: 50px;
+  cursor: pointer;
+  position: relative;
+  display: inline-block;
+  padding: 0.5rem;
+  width: calc((var(--width) + var(--gap)) * 2);
+  height: 100%;
+  background-color: var(--dark);
+  border: 1px solid #777777;
+  border-bottom: 0;
+  border-radius: 9999px;
+  box-sizing: content-box;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 440ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-moth-label::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% + 1.5rem);
+  height: calc(100% + 1.5rem);
+  background-color: var(--gray);
+  border: 1px solid #777777;
+  border-bottom: 0;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 0 rgba(0, 128, 255, 0);
+  transition:
+    background-color 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-moth-label::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  background-image: radial-gradient(
+    circle at 50% -100%,
+    rgb(58, 155, 252) 0%,
+    rgba(12, 12, 12, 1) 80%
+  );
+  border-radius: 9999px;
+  opacity: 0.45;
+  transition: opacity 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-moth-label:hover::before {
+  border-color: #93a3b8;
+}
+
+.pf-moth-input:focus-visible + .pf-moth-label::before {
+  box-shadow: 0 0 0 5px rgba(84, 168, 252, 0.55);
+}
+
+.pf-moth-icon-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: var(--width);
+  height: 50px;
+  overflow: clip;
+  background-image: radial-gradient(
+    circle at 50% 0%,
+    #666666 0%,
+    var(--gray) 100%
+  );
+  border: 1px solid #aaaaaa;
+  border-bottom: 0;
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 -0.15rem 0.15rem var(--primary),
+    inset 0 0 0.5rem 0.75rem var(--second);
+  transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  will-change: transform;
+  transition:
+    transform 520ms cubic-bezier(0.34, 1.24, 0.64, 1),
+    border-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 440ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth GPU-composited active blue radial gradient overlay (avoids discrete background-image snap) */
+.pf-moth-icon-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: radial-gradient(
+    circle at 50% 0%,
+    #045ab1 0%,
+    var(--primary) 100%
+  );
+  box-shadow:
+    inset 0 -0.15rem 0.25rem rgba(190, 226, 255, 0.65),
+    inset 0 0 0.5rem 0.5rem rgba(8, 56, 118, 0.36);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-moth-label:hover .pf-moth-icon-wrap {
+  box-shadow:
+    inset 0 -0.15rem 0.22rem var(--primary),
+    inset 0 0 0.5rem 0.68rem var(--second),
+    0 0 18px rgba(84, 168, 252, 0.24);
+}
+
+.pf-moth-label:active .pf-moth-icon-wrap {
+  transform: translate3d(0, 0, 0) rotate(0deg) scale(0.93);
+  transition-duration: 140ms;
+}
+
+.pf-moth-sparkle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: block;
+  width: calc(var(--sw) * 1px);
+  aspect-ratio: 1;
+  background-color: var(--light);
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+  rotate: calc(1deg * var(--deg));
+  transform: translate(-50%, -50%);
+  opacity: 0.55;
+  transition:
+    opacity 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: pf-moth-sparkle-off calc(100s / var(--duration)) linear 0s infinite;
+}
+
+@keyframes pf-moth-sparkle-off {
+  to {
+    width: calc(var(--sw) * 0.5px);
+    transform: translate(2000%, -50%);
+  }
+}
+
+@keyframes pf-moth-sparkle-on {
+  to {
+    width: calc(var(--sw) * 1px);
+    transform: translate(5000%, -50%);
+  }
+}
+
+.pf-moth-star {
+  position: relative;
+  z-index: 2;
+  width: 1.1rem;
+  fill: var(--light);
+  filter: drop-shadow(0 0 0 rgba(216, 235, 255, 0));
+  transform: scale(0.96);
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.3, 0.64, 1),
+    fill 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Checked active state (works universally across Chromium, Safari, Firefox) */
+.pf-moth-input:checked + .pf-moth-label {
+  background-color: rgba(65, 67, 68, 0);
+  border-color: #3d6970;
+}
+
+.pf-moth-input:checked + .pf-moth-label::before {
+  border-color: #4a7e9e;
+  box-shadow: 0 1rem 2.6rem -1.1rem rgba(0, 128, 255, 0.92);
+}
+
+.pf-moth-input:checked + .pf-moth-label::after {
+  opacity: 1;
+}
+
+.pf-moth-input:checked + .pf-moth-label .pf-moth-icon-wrap {
+  overflow: visible;
+  border-color: var(--primary);
+  box-shadow:
+    inset 0 -0.15rem 0.2rem var(--primary),
+    inset 0 0 0.5rem 0.65rem rgba(8, 38, 84, 0.45),
+    0 0 22px rgba(84, 168, 252, 0.42);
+  transform: translate3d(calc((var(--gap) * 2) + 100%), 0, 0) rotate(-225deg) scale(1);
+}
+
+.pf-moth-input:checked + .pf-moth-label:active .pf-moth-icon-wrap {
+  transform: translate3d(calc((var(--gap) * 2) + 100%), 0, 0) rotate(-225deg) scale(0.93);
+  transition-duration: 140ms;
+}
+
+.pf-moth-input:checked + .pf-moth-label .pf-moth-icon-wrap::after {
+  opacity: 1;
+}
+
+.pf-moth-input:checked + .pf-moth-label .pf-moth-star {
+  fill: #ffffff;
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 6px rgba(216, 235, 255, 0.85));
+}
+
+.pf-moth-input:checked + .pf-moth-label .pf-moth-sparkle {
+  z-index: -1;
+  width: calc(var(--sw) * 1.5px);
+  background-color: #d8ebff;
+  opacity: 0.95;
+  animation: pf-moth-sparkle-on calc(100s / var(--duration)) linear
+    calc(10s / var(--duration)) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-moth-label,
+  .pf-moth-label::before,
+  .pf-moth-label::after,
+  .pf-moth-icon-wrap,
+  .pf-moth-icon-wrap::after,
+  .pf-moth-star,
+  .pf-moth-sparkle {
+    transition-duration: 120ms !important;
+    animation: none !important;
+  }
+}
+
+html[data-reduced-motion='true'] .pf-moth-label,
+html[data-reduced-motion='true'] .pf-moth-label::before,
+html[data-reduced-motion='true'] .pf-moth-label::after,
+html[data-reduced-motion='true'] .pf-moth-icon-wrap,
+html[data-reduced-motion='true'] .pf-moth-icon-wrap::after,
+html[data-reduced-motion='true'] .pf-moth-star,
+html[data-reduced-motion='true'] .pf-moth-sparkle {
+  transition-duration: 120ms !important;
+  animation: none !important;
+}
+
+/* ==========================================================================
+   Frosted Liquid Glass Menus (Settings & Notifications) with Optical Bending
+   Real SDF convex-lens <feDisplacementMap> refraction + crystalline frost + caustics
+   ========================================================================== */
+.pf-liquid-glass-panel {
+  isolation: isolate;
+  background-color: rgba(244, 248, 255, 0.56);
+  background-image: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(165, 198, 255, 0.12) 100%
+  );
+  backdrop-filter: url(#pf-liquid-glass-refract) blur(16px) saturate(185%) brightness(1.06);
+  -webkit-backdrop-filter: url(#pf-liquid-glass-refract) blur(16px) saturate(185%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow:
+    0 28px 72px -16px rgba(15, 23, 42, 0.24),
+    0 8px 24px -8px rgba(15, 23, 42, 0.12),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.96),
+    inset 1.5px 0 1px 0 rgba(255, 255, 255, 0.64),
+    inset 0 -2px 3px 0 rgba(120, 148, 210, 0.24),
+    inset 0 0 36px 0 rgba(255, 255, 255, 0.42);
+}
+
+.dark .pf-liquid-glass-panel {
+  background-color: rgba(24, 28, 44, 0.58);
+  background-image: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.02) 50%,
+    rgba(96, 140, 255, 0.08) 100%
+  );
+  backdrop-filter: url(#pf-liquid-glass-refract) blur(16px) saturate(195%) brightness(1.08);
+  -webkit-backdrop-filter: url(#pf-liquid-glass-refract) blur(16px) saturate(195%) brightness(1.08);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 32px 84px -16px rgba(0, 0, 0, 0.74),
+    0 10px 28px -8px rgba(0, 0, 0, 0.48),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.44),
+    inset 1.5px 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1.5px 2px 0 rgba(139, 172, 255, 0.18),
+    inset 0 0 40px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Crystalline satin frost micro-grain veil */
+.pf-liquid-glass-frost {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.48;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.55) 0.55px, transparent 0.55px),
+    radial-gradient(rgba(219, 234, 254, 0.42) 0.55px, transparent 0.55px),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(255, 255, 255, 0.04) 45%,
+      rgba(255, 255, 255, 0.14) 100%
+    );
+  background-size: 5px 5px, 7px 7px, 100% 100%;
+  background-position: 0 0, 2.5px 3.5px, 0 0;
+}
+
+.dark .pf-liquid-glass-frost {
+  opacity: 0.28;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.22) 0.55px, transparent 0.55px),
+    radial-gradient(rgba(147, 197, 253, 0.16) 0.55px, transparent 0.55px),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0.015) 45%,
+      rgba(147, 197, 253, 0.06) 100%
+    );
+}
+
+/* Curved specular liquid caustics & pointer-reactive sheen */
+.pf-liquid-glass-caustics {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(
+      340px circle at var(--lg-x, 24%) var(--lg-y, 16%),
+      rgba(255, 255, 255, 0.36) 0%,
+      rgba(165, 210, 255, 0.14) 34%,
+      transparent 68%
+    ),
+    linear-gradient(
+      138deg,
+      rgba(255, 255, 255, 0.46) 0%,
+      rgba(255, 255, 255, 0.1) 24%,
+      transparent 48%,
+      rgba(130, 175, 255, 0.14) 86%,
+      rgba(255, 255, 255, 0.28) 100%
+    );
+}
+
+.dark .pf-liquid-glass-caustics {
+  background:
+    radial-gradient(
+      360px circle at var(--lg-x, 24%) var(--lg-y, 16%),
+      rgba(255, 255, 255, 0.15) 0%,
+      rgba(124, 156, 255, 0.08) 36%,
+      transparent 68%
+    ),
+    linear-gradient(
+      138deg,
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0.035) 26%,
+      transparent 52%,
+      rgba(96, 165, 250, 0.09) 88%,
+      rgba(255, 255, 255, 0.14) 100%
+    );
+}
+
+/* Prismatic optical refraction rim wrapping the rounded glass perimeter */
+.pf-liquid-glass-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(147, 197, 253, 0.45) 28%,
+    rgba(255, 255, 255, 0.16) 52%,
+    rgba(192, 132, 252, 0.36) 78%,
+    rgba(255, 255, 255, 0.78) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0.8;
+}
+
+.dark .pf-liquid-glass-rim {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(96, 165, 250, 0.32) 30%,
+    rgba(255, 255, 255, 0.08) 54%,
+    rgba(168, 85, 247, 0.3) 80%,
+    rgba(255, 255, 255, 0.38) 100%
+  );
+  opacity: 0.88;
+}
+
+/* Frosted sub-glass capsule cards inside Liquid Glass Settings & Notifications */
+.pf-liquid-glass-row {
+  background-color: rgba(255, 255, 255, 0.5);
+  background-image: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 6px 18px -10px rgba(15, 23, 42, 0.14);
+}
+
+.dark .pf-liquid-glass-row {
+  background-color: rgba(255, 255, 255, 0.075);
+  background-image: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.01) 100%
+  );
+  backdrop-filter: blur(10px) saturate(145%);
+  -webkit-backdrop-filter: blur(10px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 8px 20px -10px rgba(0, 0, 0, 0.45);
+}
+
+/* Smoked Black Frosted Liquid Glass Layer (Login Window) */
+.pf-liquid-glass-panel-black {
+  isolation: isolate;
+  background-color: rgba(8, 9, 14, 0.8);
+  background-image: linear-gradient(
+    152deg,
+    rgba(24, 24, 34, 0.72) 0%,
+    rgba(7, 8, 12, 0.86) 52%,
+    rgba(16, 12, 26, 0.82) 100%
+  );
+  backdrop-filter: url(#pf-liquid-glass-refract) blur(22px) saturate(165%) brightness(0.94);
+  -webkit-backdrop-filter: url(#pf-liquid-glass-refract) blur(22px) saturate(165%) brightness(0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 28px 72px -12px rgba(0, 0, 0, 0.72),
+    0 8px 26px -6px rgba(0, 0, 0, 0.54),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.24),
+    inset 1px 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -2px 4px 0 rgba(124, 92, 255, 0.16),
+    inset 0 0 44px 0 rgba(0, 0, 0, 0.58);
+}
+
+.pf-frost-black-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(
+      120% 85% at 50% 0%,
+      rgba(255, 184, 224, 0.08) 0%,
+      rgba(124, 92, 255, 0.06) 36%,
+      rgba(0, 0, 0, 0.44) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.32) 0%,
+      rgba(0, 0, 0, 0.52) 60%,
+      rgba(0, 0, 0, 0.66) 100%
+    );
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.48);
+}
+
+.pf-frost-black-input {
+  background-color: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.42),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.pf-frost-black-input:focus {
+  background-color: rgba(0, 0, 0, 0.58);
+  border-color: rgba(255, 184, 224, 0.62);
+  box-shadow:
+    0 0 0 3px rgba(236, 72, 153, 0.18),
+    0 6px 18px -6px rgba(124, 92, 255, 0.3);
+  outline: none;
+}
+
+.pf-frost-black-btn {
+  background-color: rgba(255, 255, 255, 0.08);
+  background-image: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(0, 0, 0, 0.25) 100%
+  );
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px -10px rgba(0, 0, 0, 0.65);
+}
+
+.pf-frost-black-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 184, 224, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 10px 24px -8px rgba(236, 72, 153, 0.28);
+}
+
+/* Optimized smooth-flow scroll container for frosted Liquid Glass menus */
+.pf-liquid-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 10px;
+  will-change: scroll-position;
+}
+
+.pf-liquid-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.pf-liquid-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+  border-radius: 9999px;
+}
+
+.dark .pf-liquid-scroll::-webkit-scrollbar-thumb,
+.pf-liquid-glass-panel-black .pf-liquid-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.pf-liquid-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.3);
+}
+
+.dark .pf-liquid-scroll::-webkit-scrollbar-thumb:hover,
+.pf-liquid-glass-panel-black .pf-liquid-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+/* ==========================================================================
+   Uiverse.io Pearl Button by marcelodolza (pretty-goose-7) — Refined
+   Slim border, colored gradient hover glow, ✧ / ✦ star swap & smooth Stop morph
+   ========================================================================== */
+.pf-pearl-btn {
+  --white: #ffe7ff;
+  --bg: #0c0d12;
+  --radius: 100px;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 1.5px;
+  border: 0;
+  outline: none;
+  cursor: pointer;
+  border-radius: var(--radius);
+  background-color: var(--bg);
+  box-shadow:
+    inset 0 1px 2.5px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.72),
+    inset 0 -1.5px 3.5px rgba(255, 231, 255, 0.34),
+    0 6px 16px -6px rgba(15, 23, 42, 0.36),
+    0 2px 6px -2px rgba(0, 0, 0, 0.45);
+  transition:
+    background-color 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Soft ambient colored gradient glow behind the button on hover */
+.pf-pearl-glow {
+  position: absolute;
+  inset: -3px;
+  z-index: -2;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    120deg,
+    #38bdf8 0%,
+    #4285f4 26%,
+    #7c5cff 56%,
+    #ec4899 84%,
+    #f59e0b 100%
+  );
+  filter: blur(11px);
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.36s ease;
+}
+
+.pf-pearl-btn:hover:not(:disabled) .pf-pearl-glow {
+  opacity: 0.72;
+  transform: scale(1.04);
+}
+
+.dark .pf-pearl-btn:hover:not(:disabled) .pf-pearl-glow {
+  opacity: 0.85;
+}
+
+/* Crisp thin colored gradient rim sheen on hover */
+.pf-pearl-btn::before {
+  content: "";
+  position: absolute;
+  inset: -0.5px;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgba(56, 189, 248, 0.95) 0%,
+    rgba(124, 92, 255, 0.95) 48%,
+    rgba(236, 72, 153, 0.95) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-pearl-btn:hover:not(:disabled)::before {
+  opacity: 0.92;
+}
+
+.pf-pearl-btn[data-state="stop"] {
+  --bg: #150e17;
+  box-shadow:
+    inset 0 1px 2.5px rgba(255, 255, 255, 0.24),
+    inset 0 -1.5px 4px rgba(244, 63, 94, 0.38),
+    0 6px 18px -5px rgba(124, 92, 255, 0.35);
+}
+
+.pf-pearl-btn[data-state="stop"] .pf-pearl-glow {
+  background: linear-gradient(
+    120deg,
+    #4285f4 0%,
+    #7c5cff 45%,
+    #f43f5e 100%
+  );
+  opacity: 0.38;
+  transform: scale(0.98);
+}
+
+.pf-pearl-btn[data-state="stop"]:hover .pf-pearl-glow {
+  opacity: 0.78;
+  transform: scale(1.04);
+}
+
+.pf-pearl-btn[data-state="stop"]::before {
+  opacity: 0;
+}
+
+.pf-pearl-btn:focus-visible {
+  box-shadow:
+    0 0 0 2px rgba(124, 92, 255, 0.85),
+    inset 0 1px 2.5px rgba(255, 255, 255, 0.32),
+    0 6px 16px -6px rgba(0, 0, 0, 0.4);
+}
+
+.pf-pearl-btn:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.pf-pearl-wrap {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 14px 0 12px;
+  border-radius: calc(var(--radius) * 0.9);
+  overflow: hidden;
+  transform: translateY(-0.5px);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.19) 0%,
+    rgba(255, 255, 255, 0.04) 42%,
+    rgba(10, 11, 16, 0.5) 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.44),
+    inset 0 -1px 1.5px rgba(255, 231, 255, 0.2);
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease,
+    background 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+    padding 0.34s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pf-pearl-btn[data-state="stop"] .pf-pearl-wrap {
+  padding: 0 14px;
+  transform: translateY(0px);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(124, 92, 255, 0.08) 45%,
+    rgba(244, 63, 94, 0.18) 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.36),
+    inset 0 -1px 2px rgba(244, 63, 94, 0.28);
+}
+
+/* Curved top glossy pearl reflection dome */
+.pf-pearl-wrap::before {
+  content: "";
+  position: absolute;
+  top: -34%;
+  left: 7%;
+  right: 7%;
+  height: 80%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 231, 255, 0.12) 56%,
+    transparent 100%
+  );
+  opacity: 0.82;
+  transform: translateY(0%);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease;
+}
+
+/* Iridescent pearlescent bounce-light along the lower curve */
+.pf-pearl-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    86% 64% at 50% 112%,
+    rgba(255, 231, 255, 0.46) 0%,
+    rgba(124, 92, 255, 0.22) 44%,
+    transparent 74%
+  );
+  opacity: 0.68;
+  transform: translateY(0px);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease,
+    background 0.34s ease;
+}
+
+.pf-pearl-btn:hover:not(:disabled) .pf-pearl-wrap::after {
+  background: radial-gradient(
+    90% 68% at 50% 112%,
+    rgba(236, 72, 153, 0.44) 0%,
+    rgba(124, 92, 255, 0.34) 44%,
+    rgba(56, 189, 248, 0.16) 70%,
+    transparent 86%
+  );
+  transform: translateY(-2px);
+  opacity: 1;
+}
+
+.pf-pearl-content {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: rgba(255, 240, 255, 0.94);
+  text-shadow: 0 1px 6px rgba(255, 231, 255, 0.24);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.28s ease,
+    text-shadow 0.28s ease;
+}
+
+.pf-pearl-stars {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.pf-pearl-star-idle,
+.pf-pearl-star-hover {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--white);
+  transition:
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    text-shadow 0.28s ease;
+}
+
+.pf-pearl-star-idle {
+  opacity: 0.92;
+  transform: scale(1) rotate(0deg);
+}
+
+.pf-pearl-star-hover {
+  opacity: 0;
+  transform: scale(0.45) rotate(-90deg);
+}
+
+/* Hover micro-interaction: pearl sheen shifts, colored gradient glow blooms, ✧ morphs into ✦ */
+.pf-pearl-btn:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 3px rgba(255, 255, 255, 0.42),
+    inset 0 -1.5px 4px rgba(196, 181, 253, 0.45),
+    0 8px 24px -4px rgba(124, 92, 255, 0.36),
+    0 4px 14px -2px rgba(236, 72, 153, 0.24);
+}
+
+.pf-pearl-btn:hover:not(:disabled) .pf-pearl-wrap {
+  transform: translateY(-1.5px);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.66),
+    inset 0 -1px 2.5px rgba(196, 181, 253, 0.36);
+}
+
+.pf-pearl-btn:hover:not(:disabled) .pf-pearl-wrap::before {
+  transform: translateY(-7%);
+  opacity: 1;
+}
+
+.pf-pearl-btn:hover:not(:disabled) .pf-pearl-content {
+  transform: translateY(-4%);
+  color: #ffffff;
+  text-shadow: 0 0 12px rgba(255, 231, 255, 0.64);
+}
+
+.pf-pearl-btn:hover:not(:disabled) .pf-pearl-star-idle {
+  opacity: 0;
+  transform: scale(0.45) rotate(90deg);
+}
+
+.pf-pearl-btn:hover:not(:disabled) .pf-pearl-star-hover {
+  opacity: 1;
+  transform: scale(1.16) rotate(0deg);
+  text-shadow: 0 0 10px rgba(255, 231, 255, 0.95);
+}
+
+/* Tactile active press (applied to inner wrap so Motion layout transforms stay conflict-free) */
+.pf-pearl-btn:active:not(:disabled) {
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.22),
+    inset 0 -1px 3px rgba(0, 0, 0, 0.8),
+    0 3px 10px -3px rgba(124, 92, 255, 0.32);
+}
+
+.pf-pearl-btn:active:not(:disabled) .pf-pearl-wrap {
+  transform: translateY(1px) scale(0.985);
+}
+
+.pf-pearl-btn:active:not(:disabled) .pf-pearl-wrap::before {
+  transform: translateY(4%);
+  opacity: 0.68;
+}
+
+.pf-pearl-btn:active:not(:disabled) .pf-pearl-content {
+  transform: translateY(2%);
+}
+
+.pf-pearl-btn:active:not(:disabled) .pf-pearl-star-hover {
+  transform: scale(1.24) rotate(18deg);
+}
+
+/* ==========================================================================
+   Reduced Motion Compliance (OS setting or in-app toggle)
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .pf-blob-1,
+  .pf-blob-2,
+  .pf-blue-navy,
+  .pf-blue-crown,
+  .pf-blue-stream-left,
+  .pf-blue-stream-right,
+  .pf-blue-sky-ribbon,
+  .pf-blue-thinking-surge,
+  .pf-conic-disc,
+  .pf-conic-disc-mix,
+  .pf-orbit-ring::before,
+  .pf-shimmer-line::after,
+  .pf-moth-sparkle,
+  .pf-wire-flow,
+  .pf-wire-draw,
+  .pf-wire-glow-pulse {
+    animation: none !important;
+  }
+
+  .pf-blue-top-stage,
+  .pf-blue-thinking-surge,
+  .pf-prompt-spread-glow,
+  .pf-prompt-border-mask,
+  .pf-pearl-btn,
+  .pf-pearl-btn::before,
+  .pf-pearl-glow,
+  .pf-pearl-wrap,
+  .pf-pearl-wrap::before,
+  .pf-pearl-wrap::after,
+  .pf-pearl-content,
+  .pf-pearl-star-idle,
+  .pf-pearl-star-hover {
+    transition: none !important;
+  }
+
+  .pf-spotlight-card::before,
+  .pf-sheen-btn::after {
+    display: none !important;
+  }
+}
+
+html[data-reduced-motion="true"] .pf-blob-1,
+html[data-reduced-motion="true"] .pf-blob-2,
+html[data-reduced-motion="true"] .pf-blue-navy,
+html[data-reduced-motion="true"] .pf-blue-crown,
+html[data-reduced-motion="true"] .pf-blue-stream-left,
+html[data-reduced-motion="true"] .pf-blue-stream-right,
+html[data-reduced-motion="true"] .pf-blue-sky-ribbon,
+html[data-reduced-motion="true"] .pf-blue-thinking-surge,
+html[data-reduced-motion="true"] .pf-conic-disc,
+html[data-reduced-motion="true"] .pf-conic-disc-mix,
+html[data-reduced-motion="true"] .pf-orbit-ring::before,
+html[data-reduced-motion="true"] .pf-shimmer-line::after,
+html[data-reduced-motion="true"] .pf-moth-sparkle,
+html[data-reduced-motion="true"] .pf-wire-flow,
+html[data-reduced-motion="true"] .pf-wire-draw,
+html[data-reduced-motion="true"] .pf-wire-glow-pulse {
+  animation: none !important;
+}
+
+html[data-reduced-motion="true"] .pf-blue-top-stage,
+html[data-reduced-motion="true"] .pf-blue-thinking-surge,
+html[data-reduced-motion="true"] .pf-prompt-spread-glow,
+html[data-reduced-motion="true"] .pf-prompt-border-mask,
+html[data-reduced-motion="true"] .pf-pearl-btn,
+html[data-reduced-motion="true"] .pf-pearl-btn::before,
+html[data-reduced-motion="true"] .pf-pearl-glow,
+html[data-reduced-motion="true"] .pf-pearl-wrap,
+html[data-reduced-motion="true"] .pf-pearl-wrap::before,
+html[data-reduced-motion="true"] .pf-pearl-wrap::after,
+html[data-reduced-motion="true"] .pf-pearl-content,
+html[data-reduced-motion="true"] .pf-pearl-star-idle,
+html[data-reduced-motion="true"] .pf-pearl-star-hover {
+  transition: none !important;
+}
+
+html[data-reduced-motion="true"] .pf-spotlight-card::before,
+html[data-reduced-motion="true"] .pf-sheen-btn::after {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Visual Architecture Canvas — Pure-CSS Zero-Lag Connector Flow & Glow
+   ========================================================================== */
+@keyframes pf-wire-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pf-wire-draw {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pf-wire-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.pf-wire-draw {
+  animation: pf-wire-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pf-wire-flow {
+  stroke-dasharray: 6 18;
+  animation: pf-wire-flow 1.65s linear infinite;
+}
+
+.pf-wire-flow-active {
+  animation-duration: 1.05s;
+}
+
+.pf-wire-glow-pulse {
+  animation: pf-wire-glow-pulse 2.6s ease-in-out infinite;
+}
+
+/* Crisp custom scrollbar inside Feature Blocks collection sidebar */
+.pf-blocks-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 92, 255, 0.28) transparent;
+}
+
+.pf-blocks-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.pf-blocks-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pf-blocks-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgba(124, 92, 255, 0.25);
+  transition: background-color 180ms ease;
+}
+
+.pf-blocks-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(124, 92, 255, 0.45);
+}
+
+html.dark .pf-blocks-scroll {
+  scrollbar-color: rgba(167, 139, 250, 0.28) transparent;
+}
+
+html.dark .pf-blocks-scroll::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.24);
+}
+
+html.dark .pf-blocks-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.44);
+}
+
+/* Transforming animated color gradient pill for elastic bouncy segmented switches */
+@property --pf-pill-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 125deg;
+}
+
+@property --pf-pill-c1 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #4f46e5;
+}
+
+@property --pf-pill-c2 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #7c3aed;
+}
+
+@property --pf-pill-c3 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #a855f7;
+}
+
+@keyframes pf-pill-gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.pf-elastic-gradient-pill {
+  --pf-pill-angle: 125deg;
+  --pf-pill-c1: #4f46e5;
+  --pf-pill-c2: #7c3aed;
+  --pf-pill-c3: #a855f7;
+  background-image: linear-gradient(
+    var(--pf-pill-angle),
+    var(--pf-pill-c1) 0%,
+    var(--pf-pill-c2) 50%,
+    var(--pf-pill-c3) 100%
+  );
+  background-size: 220% 220%;
+  box-shadow:
+    0 6px 20px -2px rgba(109, 74, 255, 0.52),
+    0 0 14px rgba(124, 92, 255, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition:
+    --pf-pill-angle 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    --pf-pill-c1 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    --pf-pill-c2 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    --pf-pill-c3 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: pf-pill-gradient-flow 5.5s ease-in-out infinite;
+}
+
+.pf-elastic-gradient-pill[data-variant='1'] {
+  --pf-pill-angle: 215deg;
+  --pf-pill-c1: #6d28d9;
+  --pf-pill-c2: #c026d3;
+  --pf-pill-c3: #db2777;
+  box-shadow:
+    0 6px 22px -2px rgba(217, 70, 239, 0.52),
+    0 0 16px rgba(219, 39, 119, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.pf-elastic-gradient-pill[data-variant='2'] {
+  --pf-pill-angle: 145deg;
+  --pf-pill-c1: #0284c7;
+  --pf-pill-c2: #4f46e5;
+  --pf-pill-c3: #7c3aed;
+  box-shadow:
+    0 6px 22px -2px rgba(56, 189, 248, 0.44),
+    0 0 16px rgba(99, 102, 241, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.pf-elastic-gradient-pill[data-variant='3'] {
+  --pf-pill-angle: 250deg;
+  --pf-pill-c1: #0f766e;
+  --pf-pill-c2: #2563eb;
+  --pf-pill-c3: #7c3aed;
+  box-shadow:
+    0 6px 22px -2px rgba(37, 99, 235, 0.48),
+    0 0 16px rgba(20, 184, 166, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.pf-elastic-gradient-pill[data-pulse='true'] {
+  animation-duration: 1.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-elastic-gradient-pill {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   PromptForge Frosted Auth Window & Tactile Jelly Hover/Tap Effects
+   ========================================================================== */
+@keyframes pf-jelly-bounce {
+  0% {
+    transform: scale3d(1, 1, 1);
+  }
+  30% {
+    transform: scale3d(1.045, 0.945, 1) translateY(-1px);
+  }
+  56% {
+    transform: scale3d(0.975, 1.03, 1) translateY(-1.5px);
+  }
+  78% {
+    transform: scale3d(1.018, 0.99, 1) translateY(-1px);
+  }
+  100% {
+    transform: scale3d(1.012, 1.012, 1) translateY(-1px);
+  }
+}
+
+.pf-jelly-btn {
+  transform-origin: center center;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1.28, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 220ms ease,
+    background-color 220ms ease,
+    border-color 220ms ease;
+  will-change: transform;
+}
+
+.pf-jelly-btn:hover:not(:disabled) {
+  animation: pf-jelly-bounce 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pf-jelly-btn:active:not(:disabled) {
+  animation: none;
+  transform: scale3d(0.96, 0.92, 1) translateY(0.5px);
+  transition-duration: 90ms;
+}
+
+.pf-promptforge-cta {
+  background-image: linear-gradient(
+    122deg,
+    #6366f1 0%,
+    #7c5cff 36%,
+    #c026d3 72%,
+    #ec4899 100%
+  );
+  background-size: 200% 200%;
+  background-position: 0% 50%;
+  box-shadow:
+    0 10px 26px -6px rgba(124, 92, 255, 0.52),
+    0 4px 14px -4px rgba(236, 72, 153, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  transition:
+    background-position 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+.pf-promptforge-cta:hover:not(:disabled) {
+  background-position: 100% 50%;
+  box-shadow:
+    0 14px 32px -6px rgba(124, 92, 255, 0.62),
+    0 6px 18px -2px rgba(236, 72, 153, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+
+.pf-frost-btn {
+  background-color: rgba(255, 255, 255, 0.68);
+  background-image: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 6px 16px -8px rgba(15, 23, 42, 0.14);
+}
+
+.pf-frost-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.86);
+  border-color: rgba(124, 92, 255, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 10px 22px -8px rgba(124, 92, 255, 0.24);
+}
+
+.dark .pf-frost-btn {
+  background-color: rgba(255, 255, 255, 0.08);
+  background-image: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 8px 20px -10px rgba(0, 0, 0, 0.48);
+}
+
+.dark .pf-frost-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 184, 224, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 24px -8px rgba(236, 72, 153, 0.24);
+}
+
+.pf-frost-input {
+  background-color: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 1px 0 rgba(255, 255, 255, 0.72);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.pf-frost-input:focus {
+  background-color: rgba(255, 255, 255, 0.88);
+  border-color: rgba(124, 92, 255, 0.65);
+  box-shadow:
+    0 0 0 3px rgba(124, 92, 255, 0.18),
+    0 4px 14px -6px rgba(236, 72, 153, 0.22);
+  outline: none;
+}
+
+.dark .pf-frost-input {
+  background-color: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.28),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.dark .pf-frost-input:focus {
+  background-color: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 184, 224, 0.62);
+  box-shadow:
+    0 0 0 3px rgba(236, 72, 153, 0.18),
+    0 6px 18px -6px rgba(124, 92, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-jelly-btn,
+  .pf-jelly-btn:hover:not(:disabled),
+  .pf-jelly-btn:active:not(:disabled),
+  .pf-promptforge-cta {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}
+
+

@@ -1,0 +1,387 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTarget(val) {
+      return val is string && val in [
+        'web',
+        'mobile',
+        'desktop',
+        'saas',
+        'paas',
+        'ecommerce',
+        'extension',
+        'cli',
+        'game',
+        'agent'
+      ];
+    }
+
+    function isValidMode(val) {
+      return val is string && val in ['concise', 'balanced', 'detailed'];
+    }
+
+    function isValidTokens(tokens) {
+      return tokens is map
+        && tokens.keys().hasAll(['input', 'output', 'savedPercent'])
+        && tokens.keys().hasOnly(['input', 'output', 'savedPercent'])
+        && tokens.input is int && tokens.input >= 0 && tokens.input <= 200000
+        && tokens.output is int && tokens.output >= 0 && tokens.output <= 200000
+        && tokens.savedPercent is number && tokens.savedPercent >= 0 && tokens.savedPercent <= 100;
+    }
+
+    function isValidTagList(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 28));
+    }
+
+    function isValidCanvasArchitecture(arch) {
+      return arch is map
+        && arch.keys().hasAll(['nodes', 'edges'])
+        && arch.keys().hasOnly(['nodes', 'edges'])
+        && arch.nodes is list
+        && arch.nodes.size() >= 1
+        && arch.nodes.size() <= 60
+        && arch.nodes[0] is map
+        && arch.edges is list
+        && arch.edges.size() <= 120;
+    }
+
+    function isValidTurns(turns) {
+      return turns is list
+        && turns.size() <= 100
+        && (
+          turns.size() == 0
+          || (
+            turns[0] is map
+            && turns[0].keys().hasAll(['id', 'instruction', 'prompt', 'tokens', 'model', 'latencyMs', 'createdAt'])
+            && turns[0].instruction is string && turns[0].instruction.size() <= 2000
+            && turns[0].prompt is string && turns[0].prompt.size() <= 24000
+          )
+        );
+    }
+
+    // Entity validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'defaultTarget',
+          'defaultMode',
+          'isDarkMode',
+          'showWelcomeDoll',
+          'reducedMotionOverride',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.updatedAt == request.time
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('defaultTarget' in data) || isValidTarget(data.defaultTarget))
+        && (!('defaultMode' in data) || isValidMode(data.defaultMode))
+        && (!('isDarkMode' in data) || data.isDarkMode is bool)
+        && (!('showWelcomeDoll' in data) || data.showWelcomeDoll is bool)
+        && (!('reducedMotionOverride' in data) || data.reducedMotionOverride is bool);
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.updatedAt == request.time
+        && (!('email' in data) || (data.email is string && data.email.size() <= 320));
+    }
+
+    function isValidHistoryItem(data, userId, promptId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'userId',
+          'idea',
+          'prompt',
+          'target',
+          'mode',
+          'tokens',
+          'model',
+          'latencyMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'userId',
+          'idea',
+          'prompt',
+          'target',
+          'mode',
+          'tokens',
+          'model',
+          'latencyMs',
+          'pinned',
+          'folder',
+          'tags',
+          'turns',
+          'canvasArchitecture',
+          'createdAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == promptId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.idea is string && data.idea.size() >= 1 && data.idea.size() <= 4000
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 24000
+        && isValidTarget(data.target)
+        && isValidMode(data.mode)
+        && isValidTokens(data.tokens)
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 100
+        && data.latencyMs is number && data.latencyMs >= 0 && data.latencyMs <= 600000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (!('createdAtIso' in data) || (data.createdAtIso is string && data.createdAtIso.size() <= 48))
+        && (!('pinned' in data) || data.pinned is bool)
+        && (!('folder' in data) || (data.folder is string && data.folder.size() <= 40))
+        && (!('tags' in data) || isValidTagList(data.tags))
+        && (!('turns' in data) || isValidTurns(data.turns))
+        && (!('canvasArchitecture' in data) || isValidCanvasArchitecture(data.canvasArchitecture));
+    }
+
+    function isValidSavedItem(data, userId, savedId) {
+      return data.keys().hasAll(['id', 'ownerId', 'userId', 'title', 'prompt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'userId',
+          'promptId',
+          'title',
+          'prompt',
+          'target',
+          'mode',
+          'tokens',
+          'pinned',
+          'folder',
+          'tags',
+          'createdAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == savedId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && (!('promptId' in data) || isValidId(data.promptId))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 24000
+        && (!('target' in data) || isValidTarget(data.target))
+        && (!('mode' in data) || isValidMode(data.mode))
+        && (!('tokens' in data) || isValidTokens(data.tokens))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (!('createdAtIso' in data) || (data.createdAtIso is string && data.createdAtIso.size() <= 48))
+        && (!('pinned' in data) || data.pinned is bool)
+        && (!('folder' in data) || (data.folder is string && data.folder.size() <= 40))
+        && (!('tags' in data) || isValidTagList(data.tags));
+    }
+
+    function isValidFeedbackItem(data, userId, promptId) {
+      return data.keys().hasAll(['promptId', 'ownerId', 'reaction', 'updatedAt'])
+        && data.keys().hasOnly([
+          'promptId',
+          'ownerId',
+          'reaction',
+          'reason',
+          'target',
+          'mode',
+          'idea',
+          'promptSnippet',
+          'outputTokens',
+          'updatedAt'
+        ])
+        && isValidId(data.promptId)
+        && data.promptId == promptId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.reaction is string && data.reaction in ['like', 'dislike']
+        && (!('reason' in data) || (data.reason is string && data.reason in [
+          'too_verbose',
+          'missing_features',
+          'generic_code',
+          'wrong_stack',
+          'great_structure',
+          'great_efficiency'
+        ]))
+        && (!('target' in data) || isValidTarget(data.target))
+        && (!('mode' in data) || isValidMode(data.mode))
+        && (!('idea' in data) || (data.idea is string && data.idea.size() <= 600))
+        && (!('promptSnippet' in data) || (data.promptSnippet is string && data.promptSnippet.size() <= 900))
+        && (!('outputTokens' in data) || (data.outputTokens is int && data.outputTokens >= 0 && data.outputTokens <= 50000))
+        && data.updatedAt == request.time;
+    }
+
+    // User preferences profile (non-PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'defaultTarget',
+          'defaultMode',
+          'isDarkMode',
+          'showWelcomeDoll',
+          'reducedMotionOverride',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Isolated PII document (email)
+      match /private/info {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId);
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isValidId(userId) && isOwner(userId);
+      }
+
+      // Prompt history collection
+      match /history/{promptId} {
+        allow get: if isValidId(userId) && isValidId(promptId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(promptId)
+          && isOwner(userId)
+          && isValidHistoryItem(incoming(), userId, promptId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(promptId)
+          && isOwner(userId)
+          && isValidHistoryItem(incoming(), userId, promptId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && (
+            // Action: Update organization metadata (pin, folder, tags)
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'folder', 'tags', 'updatedAt'])
+            ||
+            // Action: Sync prompt refinement turns & content
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'idea',
+              'prompt',
+              'target',
+              'mode',
+              'tokens',
+              'model',
+              'latencyMs',
+              'turns',
+              'canvasArchitecture',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(promptId) && isOwner(userId);
+      }
+
+      // Saved prompts library
+      match /saved/{savedId} {
+        allow get: if isValidId(userId) && isValidId(savedId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(savedId)
+          && isOwner(userId)
+          && isValidSavedItem(incoming(), userId, savedId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(savedId)
+          && isOwner(userId)
+          && isValidSavedItem(incoming(), userId, savedId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'prompt',
+            'pinned',
+            'folder',
+            'tags',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(savedId) && isOwner(userId);
+      }
+
+      // Prompt feedback reactions
+      match /feedback/{promptId} {
+        allow get: if isValidId(userId) && isValidId(promptId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(promptId)
+          && isOwner(userId)
+          && isValidFeedbackItem(incoming(), userId, promptId);
+        allow update: if isValidId(userId)
+          && isValidId(promptId)
+          && isOwner(userId)
+          && isValidFeedbackItem(incoming(), userId, promptId)
+          && incoming().promptId == existing().promptId
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'reaction',
+            'reason',
+            'target',
+            'mode',
+            'idea',
+            'promptSnippet',
+            'outputTokens',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(promptId) && isOwner(userId);
+      }
+    }
+  }
+}

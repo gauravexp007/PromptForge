@@ -1,0 +1,410 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User workspace preferences and display settings stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in workspace header and account menu.",
+          "maxLength": 120
+        },
+        "defaultTarget": {
+          "type": "string",
+          "description": "Default target platform for new prompts.",
+          "enum": [
+            "web",
+            "mobile",
+            "desktop",
+            "saas",
+            "paas",
+            "ecommerce",
+            "extension",
+            "cli",
+            "game",
+            "agent"
+          ]
+        },
+        "defaultMode": {
+          "type": "string",
+          "description": "Default optimization verbosity mode.",
+          "enum": ["concise", "balanced", "detailed"]
+        },
+        "isDarkMode": {
+          "type": "boolean",
+          "description": "Preferred UI color theme."
+        },
+        "showWelcomeDoll": {
+          "type": "boolean",
+          "description": "Whether the interactive companion doll is visible on New Prompt."
+        },
+        "reducedMotionOverride": {
+          "type": "boolean",
+          "description": "Accessibility override forcing reduced motion."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last preference update."
+        }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document containing private contact information strictly accessible to the owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User primary email address.",
+          "maxLength": 320
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when private info was synced."
+        }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "PromptHistoryItem": {
+      "title": "PromptHistoryItem",
+      "description": "A generated prompt thread including turns, token metrics, tags, folder, pin status, and optional visual canvas architecture.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Prompt history identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the prompt owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "description": "Application user identifier mirrored for compatibility.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "idea": {
+          "type": "string",
+          "description": "Original user idea or project brief.",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Generated optimized prompt text.",
+          "minLength": 1,
+          "maxLength": 24000
+        },
+        "target": {
+          "type": "string",
+          "description": "Target build platform.",
+          "enum": [
+            "web",
+            "mobile",
+            "desktop",
+            "saas",
+            "paas",
+            "ecommerce",
+            "extension",
+            "cli",
+            "game",
+            "agent"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "description": "Optimization verbosity mode.",
+          "enum": ["concise", "balanced", "detailed"]
+        },
+        "tokens": {
+          "type": "object",
+          "description": "Token counts (input, output, savedPercent)."
+        },
+        "model": {
+          "type": "string",
+          "description": "Model name used for generation.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "latencyMs": {
+          "type": "number",
+          "description": "Generation latency in milliseconds."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the prompt chat is pinned."
+        },
+        "folder": {
+          "type": "string",
+          "description": "Optional collection folder name.",
+          "maxLength": 40
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of up to 10 user tags."
+        },
+        "turns": {
+          "type": "array",
+          "description": "Follow-up refinement turns attached to this prompt thread."
+        },
+        "canvasArchitecture": {
+          "type": "object",
+          "description": "Optional Visual Canvas node/edge architecture snapshot."
+        },
+        "createdAtIso": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Original ISO creation timestamp.",
+          "maxLength": 48
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of document creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "userId",
+        "idea",
+        "prompt",
+        "target",
+        "mode",
+        "tokens",
+        "model",
+        "latencyMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedPromptItem": {
+      "title": "SavedPromptItem",
+      "description": "A prompt bookmarked to the user's saved library.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Saved prompt document identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "description": "Application user identifier mirrored for compatibility.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "promptId": {
+          "type": "string",
+          "description": "Optional linked history prompt ID.",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Saved prompt title.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Saved prompt body text.",
+          "minLength": 1,
+          "maxLength": 24000
+        },
+        "target": {
+          "type": "string",
+          "description": "Optional target build platform.",
+          "enum": [
+            "web",
+            "mobile",
+            "desktop",
+            "saas",
+            "paas",
+            "ecommerce",
+            "extension",
+            "cli",
+            "game",
+            "agent"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "description": "Optional optimization mode.",
+          "enum": ["concise", "balanced", "detailed"]
+        },
+        "tokens": {
+          "type": "object",
+          "description": "Optional token summary map."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the saved prompt is pinned."
+        },
+        "folder": {
+          "type": "string",
+          "description": "Optional collection folder name.",
+          "maxLength": 40
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of up to 10 user tags."
+        },
+        "createdAtIso": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Original ISO creation timestamp.",
+          "maxLength": 48
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last update."
+        }
+      },
+      "required": ["id", "ownerId", "userId", "title", "prompt", "createdAt", "updatedAt"]
+    },
+    "PromptFeedbackItem": {
+      "title": "PromptFeedbackItem",
+      "description": "User like/dislike reaction and adaptive preference signal for a prompt.",
+      "type": "object",
+      "properties": {
+        "promptId": {
+          "type": "string",
+          "description": "Target prompt identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the feedback author.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reaction": {
+          "type": "string",
+          "description": "Feedback reaction.",
+          "enum": ["like", "dislike"]
+        },
+        "reason": {
+          "type": "string",
+          "description": "Optional feedback reason code.",
+          "enum": [
+            "too_verbose",
+            "missing_features",
+            "generic_code",
+            "wrong_stack",
+            "great_structure",
+            "great_efficiency"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "description": "Optional target build platform.",
+          "enum": [
+            "web",
+            "mobile",
+            "desktop",
+            "saas",
+            "paas",
+            "ecommerce",
+            "extension",
+            "cli",
+            "game",
+            "agent"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "description": "Optional optimization mode.",
+          "enum": ["concise", "balanced", "detailed"]
+        },
+        "idea": {
+          "type": "string",
+          "description": "Truncated user idea for context.",
+          "maxLength": 600
+        },
+        "promptSnippet": {
+          "type": "string",
+          "description": "Truncated output snippet.",
+          "maxLength": 900
+        },
+        "outputTokens": {
+          "type": "number",
+          "description": "Output token count of the rated prompt."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last reaction update."
+        }
+      },
+      "required": ["promptId", "ownerId", "reaction", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user workspace preferences (non-PII)."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII document for user email."
+    },
+    "/users/{userId}/history/{promptId}": {
+      "schema": { "$ref": "#/entities/PromptHistoryItem" },
+      "description": "User's persisted prompt generation history and refinement turns."
+    },
+    "/users/{userId}/saved/{savedId}": {
+      "schema": { "$ref": "#/entities/SavedPromptItem" },
+      "description": "User's saved prompts library."
+    },
+    "/users/{userId}/feedback/{promptId}": {
+      "schema": { "$ref": "#/entities/PromptFeedbackItem" },
+      "description": "User's prompt likes/dislikes and adaptive tuning feedback."
+    }
+  }
+}

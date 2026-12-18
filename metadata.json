@@ -1,0 +1,6 @@
+{
+  "name": "PromptForge",
+  "description": "Turn rough ideas into optimized, build-focused, token-efficient prompts for AI coding agents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
